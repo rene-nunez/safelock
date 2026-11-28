@@ -138,15 +138,14 @@ function validityLabel(credential: Credential) {
   return (
     <>
       {credential.valid_from ? (
-        <>
+        <span className="block">
           From <EventTime value={credential.valid_from} />
-        </>
+        </span>
       ) : null}
-      {credential.valid_from && credential.valid_to ? ' · ' : null}
       {credential.valid_to ? (
-        <>
+        <span className="block">
           Until <EventTime value={credential.valid_to} />
-        </>
+        </span>
       ) : null}
     </>
   )
