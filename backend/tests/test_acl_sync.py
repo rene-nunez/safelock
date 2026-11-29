@@ -116,6 +116,53 @@ async def test_snapshot_uses_configured_unlock_ms(db: Database) -> None:
     assert updated["unlock_ms"] == 750
 
 
+async def test_retired_device_snapshot_is_locked(db: Database) -> None:
+    await make_device(db)
+    first = await acl_sync.build_snapshot(db, DEVICE_ID)
+    assert first is not None
+    assert first["locked"] is False
+
+    await db.devices.update_one(
+        {"device_id": DEVICE_ID}, {"$set": {"status": "retired"}}
+    )
+    retired = await acl_sync.build_snapshot(db, DEVICE_ID)
+    assert retired is not None
+    assert retired["locked"] is True
+    assert retired["acl_version"] == 2
+
+    await db.devices.update_one(
+        {"device_id": DEVICE_ID}, {"$set": {"status": "active"}}
+    )
+    reactivated = await acl_sync.build_snapshot(db, DEVICE_ID)
+    assert reactivated is not None
+    assert reactivated["locked"] is False
+    assert reactivated["acl_version"] == 3
+
+
+async def test_retired_device_keeps_configured_lock(db: Database) -> None:
+    await make_device(db)
+    await db.devices.update_one(
+        {"device_id": DEVICE_ID}, {"$set": {"locked": True}}
+    )
+    await acl_sync.build_snapshot(db, DEVICE_ID)
+
+    await db.devices.update_one(
+        {"device_id": DEVICE_ID}, {"$set": {"status": "retired"}}
+    )
+    retired = await acl_sync.build_snapshot(db, DEVICE_ID)
+    assert retired is not None
+    assert retired["locked"] is True
+    assert retired["acl_version"] == 1
+
+    await db.devices.update_one(
+        {"device_id": DEVICE_ID}, {"$set": {"status": "active"}}
+    )
+    reactivated = await acl_sync.build_snapshot(db, DEVICE_ID)
+    assert reactivated is not None
+    assert reactivated["locked"] is True
+    assert reactivated["acl_version"] == 1
+
+
 async def test_snapshot_excludes_inactive_holders(db: Database) -> None:
     await make_device(db)
     holder = await create_cardholder(db, CardholderCreate(name="Ada"))
@@ -172,6 +219,31 @@ async def test_sync_endpoint_is_admin_only_and_requires_online_device(
         headers=admin_headers,
     )
     assert offline.status_code == 409
+
+
+async def test_retiring_online_device_publishes_locked_snapshot(
+    api: AsyncClient,
+    db: Database,
+    admin_headers: dict[str, str],
+    fake_gateway: FakeGateway,
+) -> None:
+    await make_device(db)
+    device = await db.devices.find_one({"device_id": DEVICE_ID})
+    assert device is not None
+    await db.devices.update_one(
+        {"device_id": DEVICE_ID}, {"$set": {"last_seen": datetime.now(UTC)}}
+    )
+
+    response = await api.patch(
+        f"/api/v1/devices/{device['_id']}",
+        headers=admin_headers,
+        json={"status": "retired"},
+    )
+
+    assert response.status_code == 200
+    assert fake_gateway.commands
+    assert fake_gateway.commands[0][1] == acl_sync.SYNC_COMMAND
+    assert fake_gateway.commands[0][2]["locked"] is True
 
 
 async def test_response_marks_sync_only_for_pending_request(

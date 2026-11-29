@@ -27,6 +27,7 @@ from app.services.devices import (
     device_has_history,
     device_to_out,
     get_device,
+    is_locked,
     list_devices,
     update_device,
 )
@@ -143,6 +144,7 @@ async def update_device_endpoint(
 
     acl_fields = {
         "locked",
+        "status",
         "offline_policy",
         "requires_pin",
         "stale_acl_hours",
@@ -237,7 +239,7 @@ async def unlock_device_endpoint(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail="The device is offline"
         )
-    if target.get("locked", False):
+    if is_locked(target):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail="The device is locked"
         )

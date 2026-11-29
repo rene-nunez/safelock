@@ -386,6 +386,37 @@ async def test_pin_entry_rejects_expired_credential(
     assert published == []
 
 
+async def test_pin_entry_is_denied_for_retired_device(
+    db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await make_device(db)
+    await db.devices.update_one(
+        {"device_id": DEVICE_ID},
+        {"$set": {"requires_pin": True, "status": "retired"}},
+    )
+    await _make_pin_credential(db)
+    net = gateway(db)
+    published: list[str] = []
+
+    async def fake_publish(
+        device_id: str, command: str, payload: dict[str, Any]
+    ) -> bool:
+        published.append(command)
+        return True
+
+    monkeypatch.setattr(net, "publish_command", fake_publish)
+    await net.handle_message(
+        f"{BASE}/events/pin-entry",
+        message({"uid": "AA:BB:CC:DD", "pin": "123456", "request_id": "req-retired"}),
+    )
+
+    event = await db.access_events.find_one({"source": "pin"})
+    assert event is not None
+    assert event["decision"] == "denied"
+    assert event["reason"] == "door_locked"
+    assert published == []
+
+
 async def test_pin_replay_after_restart_does_not_unlock_twice(
     db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:

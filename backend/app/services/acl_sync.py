@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 from app.db.mongo import Database
-from app.services.devices import ONLINE_WINDOW
+from app.services.devices import ONLINE_WINDOW, is_locked
 
 if TYPE_CHECKING:
     from app.services.mqtt_gateway import MqttGateway
@@ -78,7 +78,7 @@ async def build_snapshot(db: Database, device_id: str) -> Document | None:
 
     content = {
         "entries": entries,
-        "locked": bool(device.get("locked", False)),
+        "locked": is_locked(device),
         "offline_policy": device.get("offline_policy", "allow"),
         "requires_pin": bool(device.get("requires_pin", False)),
         "stale_acl_hours": device.get("stale_acl_hours", 72),

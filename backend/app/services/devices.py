@@ -13,6 +13,11 @@ DeviceDocument = dict[str, Any]
 ONLINE_WINDOW = timedelta(seconds=90)
 
 
+def is_locked(device: DeviceDocument) -> bool:
+    """A retired device denies access through the same flag as remote lockdown."""
+    return bool(device.get("locked", False)) or device.get("status") == "retired"
+
+
 class DeviceAlreadyExistsError(Exception):
     def __init__(self, device_id: str) -> None:
         super().__init__(f"A device with ID {device_id} already exists")

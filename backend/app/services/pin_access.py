@@ -10,6 +10,7 @@ from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
 from app.core.security import verify_password
+from app.services.devices import is_locked
 from app.services.lockout import build_failure_pipeline
 
 logger = logging.getLogger(__name__)
@@ -104,7 +105,7 @@ async def handle_pin_entry(
             credential_id=credential_id,
         )
 
-    if device.get("locked", False):
+    if is_locked(device):
         await deny("door_locked")
         return
 

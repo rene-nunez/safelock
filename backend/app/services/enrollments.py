@@ -29,6 +29,10 @@ class DeviceOfflineError(EnrollmentError):
     pass
 
 
+class DeviceRetiredError(EnrollmentError):
+    pass
+
+
 class EnrollmentNotFoundError(EnrollmentError):
     pass
 
@@ -73,6 +77,8 @@ async def create_enrollment(
         device = await db.devices.find_one({"device_id": device_ref})
     if device is None:
         raise EnrollmentNotFoundError("Device not found")
+    if device.get("status") == "retired":
+        raise DeviceRetiredError("The device is retired")
     last_seen = device.get("last_seen")
     if last_seen is None or datetime.now(UTC) - last_seen >= ONLINE_WINDOW:
         raise DeviceOfflineError("The device is offline")
@@ -179,6 +185,10 @@ async def confirm_enrollment(
             {"$set": {"status": "expired", "updated_at": now}},
         )
         raise EnrollmentStateError("Enrollment has expired")
+
+    device = await db.devices.find_one({"device_id": enrollment["device_id"]})
+    if device is not None and device.get("status") == "retired":
+        raise EnrollmentStateError("The device is retired")
 
     if enrollment.get("status") != "scanned" or not enrollment.get("uid"):
         raise EnrollmentStateError("Enrollment has no scanned card")

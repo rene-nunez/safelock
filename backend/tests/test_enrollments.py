@@ -37,6 +37,24 @@ async def test_enrollment_create_requires_online_device(
     assert r.status_code == 409
 
 
+async def test_enrollment_create_rejects_retired_device(
+    api: AsyncClient, db: Database, operator_headers: dict[str, str]
+) -> None:
+    device = await _make_online_device(db)
+    await db.devices.update_one(
+        {"_id": device["_id"]}, {"$set": {"status": "retired"}}
+    )
+
+    r = await api.post(
+        "/api/v1/enrollments",
+        headers=operator_headers,
+        json={"device_id": "sl-0001"},
+    )
+
+    assert r.status_code == 409
+    assert await db.enrollments.count_documents({}) == 0
+
+
 async def test_enrollment_happy_path(
     api: AsyncClient, db: Database, operator_headers: dict[str, str]
 ) -> None:
@@ -140,6 +158,38 @@ async def test_confirm_rejects_expired_enrollment(
     assert confirm.status_code == 409
     doc = await db.enrollments.find_one({"_id": res.inserted_id})
     assert doc is not None and doc["status"] == "expired"
+
+
+async def test_confirm_rejects_retired_device(
+    api: AsyncClient, db: Database, operator_headers: dict[str, str]
+) -> None:
+    device = await _make_online_device(db)
+    await db.devices.update_one(
+        {"_id": device["_id"]}, {"$set": {"status": "retired"}}
+    )
+    holder = await _make_cardholder(api, operator_headers)
+    now = datetime.now(UTC)
+    res = await db.enrollments.insert_one(
+        {
+            "device_id": "sl-0001",
+            "request_id": str(uuid.uuid4()),
+            "requested_by": None,
+            "status": "scanned",
+            "uid": "AA:BB:CC:DD",
+            "scanned_at": now,
+            "created_at": now,
+            "updated_at": now,
+        }
+    )
+
+    confirm = await api.post(
+        f"/api/v1/enrollments/{res.inserted_id}/confirm",
+        headers=operator_headers,
+        json={"holder_id": holder["id"]},
+    )
+
+    assert confirm.status_code == 409
+    assert await db.credentials.count_documents({}) == 0
 
 
 async def test_mark_scanned_rejects_expired_enrollment(db: Database) -> None:
