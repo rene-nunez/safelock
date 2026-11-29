@@ -28,13 +28,14 @@ import { useAuth } from '@/hooks/use-auth'
 import { useConfirm } from '@/hooks/use-confirm'
 import {
   ApiError,
-  changePassword,
   createUser,
   isBackendUnavailable,
   listUsers,
+  updateOwnAccount,
   updateUser,
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
+  type UpdateOwnAccountInput,
   type UpdateUserInput,
   type User,
 } from '@/lib/api'
@@ -70,34 +71,58 @@ const editSchema = z.object({
     ),
 })
 
-const passwordSchema = z
+const ownAccountSchema = z
   .object({
-    currentPassword: z.string().min(1, 'Enter your current password'),
-    newPassword: z
-      .string()
-      .min(
-        PASSWORD_MIN_LENGTH,
-        `Use at least ${PASSWORD_MIN_LENGTH} characters`,
-      )
-      .max(
-        PASSWORD_MAX_LENGTH,
-        `Use at most ${PASSWORD_MAX_LENGTH} characters`,
-      ),
-    confirmPassword: z.string().min(1, 'Confirm your new password'),
+    email: z.email('Enter a valid email address'),
+    currentPassword: z.string(),
+    newPassword: z.string(),
+    confirmPassword: z.string(),
   })
-  .refine((values) => values.newPassword === values.confirmPassword, {
-    path: ['confirmPassword'],
-    message: 'Passwords do not match',
-  })
+  .superRefine((values, ctx) => {
+    const wantsPassword =
+      values.currentPassword !== '' ||
+      values.newPassword !== '' ||
+      values.confirmPassword !== ''
+    if (!wantsPassword) return
 
-const ownEmailSchema = z.object({
-  email: z.email('Enter a valid email address'),
-})
+    if (values.currentPassword === '') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['currentPassword'],
+        message: 'Enter your current password',
+      })
+    }
+    if (values.newPassword.length < PASSWORD_MIN_LENGTH) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['newPassword'],
+        message: `Use at least ${PASSWORD_MIN_LENGTH} characters`,
+      })
+    } else if (values.newPassword.length > PASSWORD_MAX_LENGTH) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['newPassword'],
+        message: `Use at most ${PASSWORD_MAX_LENGTH} characters`,
+      })
+    }
+    if (values.confirmPassword === '') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['confirmPassword'],
+        message: 'Confirm your new password',
+      })
+    } else if (values.newPassword !== values.confirmPassword) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['confirmPassword'],
+        message: 'Passwords do not match',
+      })
+    }
+  })
 
 type CreateValues = z.infer<typeof createUserSchema>
 type EditValues = z.infer<typeof editSchema>
-type PasswordValues = z.infer<typeof passwordSchema>
-type OwnEmailValues = z.infer<typeof ownEmailSchema>
+type OwnAccountValues = z.infer<typeof ownAccountSchema>
 type NoticeArea = 'page' | 'detail'
 
 function errorMessage(error: unknown): string | null {
@@ -159,14 +184,21 @@ export function UsersPage() {
     })
   }
 
+  function resetOwnAccountForm() {
+    ownAccountForm.reset({
+      email: currentUser?.email ?? '',
+      currentPassword: '',
+      newPassword: '',
+      confirmPassword: '',
+    })
+  }
+
   function closeDetail() {
     setSuccess(null)
     resetEditForm()
-    passwordForm.reset()
-    ownEmailForm.reset({ email: currentUser?.email ?? '' })
+    resetOwnAccountForm()
     updateMutation.reset()
-    passwordMutation.reset()
-    emailMutation.reset()
+    ownAccountMutation.reset()
     setSelectedId(null)
   }
 
@@ -178,17 +210,14 @@ export function UsersPage() {
     resolver: zodResolver(editSchema),
     defaultValues: { role: 'operator', email: '', password: '' },
   })
-  const passwordForm = useForm<PasswordValues>({
-    resolver: zodResolver(passwordSchema),
+  const ownAccountForm = useForm<OwnAccountValues>({
+    resolver: zodResolver(ownAccountSchema),
     defaultValues: {
+      email: currentUser?.email ?? '',
       currentPassword: '',
       newPassword: '',
       confirmPassword: '',
     },
-  })
-  const ownEmailForm = useForm<OwnEmailValues>({
-    resolver: zodResolver(ownEmailSchema),
-    defaultValues: { email: currentUser?.email ?? '' },
   })
 
   const createMutation = useMutation({
@@ -214,40 +243,41 @@ export function UsersPage() {
     },
   })
 
-  const passwordMutation = useMutation({
-    mutationFn: ({ currentPassword, newPassword }: PasswordValues) =>
-      changePassword(currentPassword, newPassword),
-    onSuccess: () => {
-      signOut()
-      navigate('/login', { replace: true, state: { passwordChanged: true } })
+  const ownAccountMutation = useMutation({
+    mutationFn: (values: OwnAccountValues) => {
+      const input: UpdateOwnAccountInput = {}
+      if (values.email !== currentUser?.email) input.email = values.email
+      if (values.newPassword !== '') {
+        input.currentPassword = values.currentPassword
+        input.newPassword = values.newPassword
+      }
+      return updateOwnAccount(input)
     },
-  })
-
-  const emailMutation = useMutation({
-    mutationFn: ({ id, email }: { id: string; email: string }) =>
-      updateUser(id, { email }),
-    onSuccess: () => {
+    onSuccess: (_data, values) => {
+      const emailChanged = values.email !== currentUser?.email
+      const passwordChanged = values.newPassword !== ''
       signOut()
-      navigate('/login', { replace: true, state: { emailChanged: true } })
+      navigate('/login', {
+        replace: true,
+        state: { emailChanged, passwordChanged },
+      })
     },
   })
 
   useEffect(() => {
     resetEditForm(selected ?? undefined)
-    passwordForm.reset()
-    ownEmailForm.reset({ email: currentUser?.email ?? '' })
+    resetOwnAccountForm()
     updateMutation.reset()
-    passwordMutation.reset()
-    emailMutation.reset()
+    ownAccountMutation.reset()
     // Reset only when switching users, not after a background refetch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected?.id])
 
   useEffect(() => {
     if (currentUser?.email !== undefined) {
-      ownEmailForm.reset({ email: currentUser.email })
+      resetOwnAccountForm()
     }
-    // Reset the own-email form when the account is loaded or its email changes.
+    // Reset the account form when the session loads or the email changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser?.email])
 
@@ -267,9 +297,9 @@ export function UsersPage() {
     updateMutation.mutate({ id: editableUser.id, input })
   }
 
-  function onSaveOwnEmail(values: OwnEmailValues) {
-    if (!currentUser) return
-    emailMutation.mutate({ id: currentUser.id, email: values.email })
+  function onSaveOwnAccount(values: OwnAccountValues) {
+    if (values.email === currentUser?.email && values.newPassword === '') return
+    ownAccountMutation.mutate(values)
   }
 
   function setActive(active: boolean) {
@@ -476,94 +506,71 @@ export function UsersPage() {
               <form
                 noValidate
                 className="grid gap-4"
-                onSubmit={ownEmailForm.handleSubmit(onSaveOwnEmail)}
+                onSubmit={ownAccountForm.handleSubmit(onSaveOwnAccount)}
               >
                 <FormField
                   label="Email"
                   htmlFor="own-email"
-                  error={ownEmailForm.formState.errors.email?.message}
+                  error={ownAccountForm.formState.errors.email?.message}
                 >
                   <Input
                     id="own-email"
                     type="email"
                     autoComplete="email"
-                    disabled={emailMutation.isPending}
-                    {...ownEmailForm.register('email')}
+                    disabled={ownAccountMutation.isPending}
+                    {...ownAccountForm.register('email')}
                   />
                 </FormField>
-                <InlineNotice message={errorMessage(emailMutation.error)} />
-                <FormActions>
-                  <Button
-                    type="submit"
-                    disabled={
-                      emailMutation.isPending || !ownEmailForm.formState.isDirty
-                    }
-                  >
-                    {emailMutation.isPending ? (
-                      <>
-                        <LoaderCircle className="size-4 animate-spin" />
-                        Updating email
-                      </>
-                    ) : (
-                      'Update email'
-                    )}
-                  </Button>
-                </FormActions>
-              </form>
-            ) : null}
-
-            {currentAccount ? (
-              <form
-                noValidate
-                className="grid gap-4"
-                onSubmit={passwordForm.handleSubmit((values) =>
-                  passwordMutation.mutate(values),
-                )}
-              >
                 <FormField
                   label="Current password"
                   htmlFor="current-password"
-                  error={passwordForm.formState.errors.currentPassword?.message}
+                  error={ownAccountForm.formState.errors.currentPassword?.message}
                 >
                   <PasswordInput
                     autoComplete="current-password"
-                    disabled={passwordMutation.isPending}
-                    {...passwordForm.register('currentPassword')}
+                    disabled={ownAccountMutation.isPending}
+                    {...ownAccountForm.register('currentPassword')}
                   />
                 </FormField>
                 <FormField
                   label="New password"
                   htmlFor="new-own-password"
                   hint={`At least ${PASSWORD_MIN_LENGTH} characters`}
-                  error={passwordForm.formState.errors.newPassword?.message}
+                  error={ownAccountForm.formState.errors.newPassword?.message}
                 >
                   <PasswordInput
                     autoComplete="new-password"
-                    disabled={passwordMutation.isPending}
-                    {...passwordForm.register('newPassword')}
+                    disabled={ownAccountMutation.isPending}
+                    {...ownAccountForm.register('newPassword')}
                   />
                 </FormField>
                 <FormField
                   label="Confirm new password"
                   htmlFor="confirm-own-password"
-                  error={passwordForm.formState.errors.confirmPassword?.message}
+                  error={ownAccountForm.formState.errors.confirmPassword?.message}
                 >
                   <PasswordInput
                     autoComplete="new-password"
-                    disabled={passwordMutation.isPending}
-                    {...passwordForm.register('confirmPassword')}
+                    disabled={ownAccountMutation.isPending}
+                    {...ownAccountForm.register('confirmPassword')}
                   />
                 </FormField>
-                <InlineNotice message={errorMessage(passwordMutation.error)} />
+                <InlineNotice message={errorMessage(ownAccountMutation.error)} />
                 <FormActions>
-                  <Button type="submit" disabled={passwordMutation.isPending}>
-                    {passwordMutation.isPending ? (
+                  <Button
+                    type="submit"
+                    disabled={
+                      ownAccountMutation.isPending ||
+                      !ownAccountForm.formState.isDirty
+                    }
+                  >
+                    {ownAccountMutation.isPending ? (
                       <>
                         <LoaderCircle className="size-4 animate-spin" />
-                        Changing password
+                        Saving changes
                       </>
                     ) : (
-                      'Change password'
+                      'Save changes'
                     )}
                   </Button>
                 </FormActions>

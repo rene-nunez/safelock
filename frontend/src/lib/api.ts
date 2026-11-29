@@ -180,11 +180,10 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
   if (!response.ok) {
     // A wrong current password is a form error, not an expired session.
-    if (
-      response.status === 401 &&
-      path !== '/auth/login' &&
-      path !== '/auth/me/password'
-    ) {
+    const selfUpdate =
+      init.method === 'PATCH' &&
+      (path === '/auth/me' || path === '/auth/me/password')
+    if (response.status === 401 && path !== '/auth/login' && !selfUpdate) {
       window.dispatchEvent(new Event(UNAUTHORIZED_EVENT))
     }
     const detail = await readErrorDetail(response)
@@ -251,16 +250,23 @@ export function updateUser(id: string, input: UpdateUserInput): Promise<User> {
   })
 }
 
-export function changePassword(
-  currentPassword: string,
-  newPassword: string,
-): Promise<void> {
-  return request<void>('/auth/me/password', {
+export type UpdateOwnAccountInput = {
+  email?: string
+  currentPassword?: string
+  newPassword?: string
+}
+
+export function updateOwnAccount(input: UpdateOwnAccountInput): Promise<void> {
+  const body: Record<string, string> = {}
+  if (input.email !== undefined) body.email = input.email
+  if (input.currentPassword !== undefined) {
+    body.current_password = input.currentPassword
+  }
+  if (input.newPassword !== undefined) body.new_password = input.newPassword
+
+  return request<void>('/auth/me', {
     method: 'PATCH',
-    body: JSON.stringify({
-      current_password: currentPassword,
-      new_password: newPassword,
-    }),
+    body: JSON.stringify(body),
   })
 }
 

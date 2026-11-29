@@ -35,7 +35,16 @@ export function LoginPage() {
   const { user, isLoading, signIn } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
-  const from = (location.state as LoginLocationState | null)?.from ?? '/'
+  const locationState = location.state as LoginLocationState | null
+  const from = locationState?.from ?? '/'
+  const successMessage =
+    locationState?.passwordChanged && locationState?.emailChanged
+      ? 'Email and password changed. Sign in with your new credentials.'
+      : locationState?.passwordChanged
+        ? 'Password changed. Sign in with your new password.'
+        : locationState?.emailChanged
+          ? 'Email changed. Sign in with your new email.'
+          : null
   const [lockoutUntil, setLockoutUntil] = useState<number | null>(null)
   const [now, setNow] = useState(() => currentTimestamp())
   const remaining = lockoutUntil
@@ -136,15 +145,7 @@ export function LoginPage() {
 
               <InlineNotice
                 tone="success"
-                message={
-                  (location.state as LoginLocationState | null)?.passwordChanged ===
-                  true
-                    ? 'Password changed. Sign in with your new password.'
-                    : (location.state as LoginLocationState | null)?.emailChanged ===
-                        true
-                      ? 'Email changed. Sign in with your new email.'
-                      : null
-                }
+                message={successMessage}
               />
               <InlineNotice
                 message={
