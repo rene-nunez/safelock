@@ -1,6 +1,6 @@
 from typing import Self
 
-from pydantic import BaseModel, EmailStr, Field, model_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
 from app.schemas.auth import PASSWORD_MAX_LENGTH, Role
 
@@ -32,6 +32,13 @@ class UpdateSelfRequest(BaseModel):
     new_password: str | None = Field(
         default=None, min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH
     )
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def blank_email_is_omitted(cls, value: object) -> object:
+        if isinstance(value, str) and value.strip() == "":
+            return None
+        return value
 
     @model_validator(mode="after")
     def require_a_change(self) -> Self:

@@ -118,6 +118,30 @@ async def test_update_self_rejects_duplicate_email(
     assert stored["token_version"] == admin["token_version"]
 
 
+async def test_update_self_ignores_blank_email(
+    api: AsyncClient,
+    db: Database,
+    admin: UserDocument,
+    admin_headers: dict[str, str],
+) -> None:
+    response = await api.patch(
+        PATH,
+        headers=admin_headers,
+        json={
+            "email": "",
+            "current_password": ADMIN_PASSWORD,
+            "new_password": NEW_PASSWORD,
+        },
+    )
+
+    assert response.status_code == 204
+    stored = await db.users.find_one({"_id": admin["_id"]})
+    assert stored is not None
+    assert stored["email"] == ADMIN_EMAIL
+    new_session = await login_headers(api, ADMIN_EMAIL, NEW_PASSWORD)
+    assert new_session["Authorization"].startswith("Bearer ")
+
+
 async def test_update_self_requires_current_password_with_new_password(
     api: AsyncClient, admin_headers: dict[str, str]
 ) -> None:
