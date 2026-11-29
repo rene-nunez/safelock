@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Search } from 'lucide-react'
+import { ArrowRight, ChevronDown, ChevronRight, Search } from 'lucide-react'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -11,7 +11,61 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
 import { TableSkeleton } from '@/components/ui/skeleton'
-import { ApiError, isBackendUnavailable, listAuditLogs } from '@/lib/api'
+import {
+  ApiError,
+  isBackendUnavailable,
+  listAuditLogs,
+  type AuditLog,
+} from '@/lib/api'
+
+type AuditChange = {
+  key: string
+  before: unknown
+  after: unknown
+}
+
+type AuditDiff = {
+  label: 'Added' | 'Removed' | 'Updated'
+  changes: AuditChange[]
+}
+
+function displayValue(value: unknown): string {
+  if (value === null) return 'null'
+  if (typeof value === 'object') return JSON.stringify(value)
+  return String(value)
+}
+
+function diffAuditEntry(entry: AuditLog): AuditDiff {
+  const { before, after } = entry
+
+  if (before === null) {
+    return {
+      label: 'Added',
+      changes: Object.entries(after ?? {}).map(([key, value]) => ({
+        key,
+        before: null,
+        after: value,
+      })),
+    }
+  }
+
+  if (after === null) {
+    return {
+      label: 'Removed',
+      changes: Object.entries(before).map(([key, value]) => ({
+        key,
+        before: value,
+        after: null,
+      })),
+    }
+  }
+
+  const changes = [...new Set([...Object.keys(before), ...Object.keys(after)])]
+    .filter((key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]))
+    .map((key) => ({ key, before: before[key], after: after[key] }))
+
+  return { label: 'Updated', changes }
+}
 
 function errorMessage(error: unknown): string | null {
   if (isBackendUnavailable(error)) return null
@@ -25,6 +79,7 @@ export function AuditPage() {
   const [offset, setOffset] = useState(0)
   const [action, setAction] = useState('')
   const [draftAction, setDraftAction] = useState('')
+  const [expandedId, setExpandedId] = useState<string | null>(null)
 
   const auditQuery = useQuery({
     queryKey: ['audit-logs', { limit, offset, action }],
@@ -39,6 +94,7 @@ export function AuditPage() {
   function applyFilter() {
     setOffset(0)
     setAction(draftAction.trim())
+    setExpandedId(null)
   }
 
   return (
@@ -77,6 +133,7 @@ export function AuditPage() {
                 setDraftAction('')
                 setAction('')
                 setOffset(0)
+                setExpandedId(null)
               }}
             >
               Clear
@@ -124,42 +181,102 @@ export function AuditPage() {
                 </tr>
               </thead>
               <tbody>
-                {items.map((entry) => (
-                  <tr
-                    key={entry.id}
-                    className="border-b border-border/60 last:border-0"
-                  >
-                    <td className="py-3 pr-3 whitespace-nowrap text-muted-foreground">
-                      <EventTime value={entry.ts} />
-                    </td>
-                    <td className="px-3 py-3 font-mono text-xs">
-                      {entry.actor_id ? `${entry.actor_id.slice(-8)}` : 'CLI'}
-                    </td>
-                    <td className="px-3 py-3">
-                      <Badge variant="secondary">{entry.action}</Badge>
-                    </td>
-                    <td className="px-3 py-3 font-mono text-xs">
-                      {entry.target}
-                    </td>
-                    <td className="px-3 py-3 text-xs text-muted-foreground">
-                      {entry.ip ?? '—'}
-                    </td>
-                    <td className="py-3 pl-3 text-right">
-                      <details className="inline-block text-left">
-                        <summary className="cursor-pointer text-xs text-muted-foreground underline-offset-4 hover:underline">
-                          View
-                        </summary>
-                        <pre className="mt-2 max-w-md overflow-x-auto rounded-lg border border-border bg-secondary/20 p-3 text-[11px] leading-relaxed text-muted-foreground">
-                          {JSON.stringify(
-                            { before: entry.before, after: entry.after },
-                            null,
-                            2,
-                          )}
-                        </pre>
-                      </details>
-                    </td>
-                  </tr>
-                ))}
+                {items.map((entry) => {
+                  const open = expandedId === entry.id
+                  const diff = open ? diffAuditEntry(entry) : null
+
+                  return (
+                    <Fragment key={entry.id}>
+                      <tr className="border-b border-border/60 last:border-0">
+                        <td className="py-3 pr-3 whitespace-nowrap text-muted-foreground">
+                          <EventTime value={entry.ts} />
+                        </td>
+                        <td className="px-3 py-3 font-mono text-xs">
+                          {entry.actor_id ? `${entry.actor_id.slice(-8)}` : 'CLI'}
+                        </td>
+                        <td className="px-3 py-3">
+                          <Badge variant="secondary">{entry.action}</Badge>
+                        </td>
+                        <td className="px-3 py-3 font-mono text-xs">
+                          {entry.target}
+                        </td>
+                        <td className="px-3 py-3 text-xs text-muted-foreground">
+                          {entry.ip ?? '—'}
+                        </td>
+                        <td className="py-3 pl-3 text-right">
+                          <button
+                            type="button"
+                            aria-expanded={open}
+                            aria-controls={`audit-detail-${entry.id}`}
+                            onClick={() => setExpandedId(open ? null : entry.id)}
+                            className="inline-flex items-center gap-1 rounded-sm text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/60"
+                          >
+                            {open ? 'Hide' : 'View'}
+                            {open ? (
+                              <ChevronDown className="size-3.5" />
+                            ) : (
+                              <ChevronRight className="size-3.5" />
+                            )}
+                          </button>
+                        </td>
+                      </tr>
+                      {open && diff ? (
+                        <tr
+                          id={`audit-detail-${entry.id}`}
+                          className="border-b border-border/60 bg-secondary/10 last:border-0"
+                        >
+                          <td colSpan={6} className="px-3 py-3">
+                            <div className="flex flex-col gap-2">
+                              <div className="flex items-center gap-2">
+                                <span className="text-xs font-medium text-muted-foreground">
+                                  Changes
+                                </span>
+                                <Badge variant="muted">{diff.label}</Badge>
+                              </div>
+                              {diff.changes.length === 0 ? (
+                                <p className="text-xs text-muted-foreground">
+                                  No field changes recorded.
+                                </p>
+                              ) : (
+                                <dl className="grid gap-2 sm:grid-cols-2">
+                                  {diff.changes.map((change) => (
+                                    <div
+                                      key={change.key}
+                                      className="rounded-lg border border-border bg-background/40 px-3 py-2"
+                                    >
+                                      <dt className="text-xs font-medium">
+                                        {change.key}
+                                      </dt>
+                                      <dd className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px]">
+                                        {diff.label === 'Updated' ? (
+                                          <>
+                                            <span className="text-muted-foreground line-through">
+                                              {displayValue(change.before)}
+                                            </span>
+                                            <ArrowRight className="size-3 text-muted-foreground" />
+                                            <span>{displayValue(change.after)}</span>
+                                          </>
+                                        ) : diff.label === 'Added' ? (
+                                          <span className="text-success">
+                                            + {displayValue(change.after)}
+                                          </span>
+                                        ) : (
+                                          <span className="text-destructive">
+                                            − {displayValue(change.before)}
+                                          </span>
+                                        )}
+                                      </dd>
+                                    </div>
+                                  ))}
+                                </dl>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ) : null}
+                    </Fragment>
+                  )
+                })}
               </tbody>
             </table>
           </div>
