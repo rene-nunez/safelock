@@ -87,7 +87,7 @@ async def test_change_password_rejects_short_password(
     assert '"short"' not in response.text
 
 
-async def test_operator_can_change_own_password(
+async def test_operator_cannot_change_own_password(
     api: AsyncClient,
     db: Database,
     operator: UserDocument,
@@ -99,10 +99,8 @@ async def test_operator_can_change_own_password(
         json={"current_password": OPERATOR_PASSWORD, "new_password": NEW_PASSWORD},
     )
 
-    assert response.status_code == 204
+    assert response.status_code == 403
     updated = await db.users.find_one({"_id": operator["_id"]})
     assert updated is not None
-    assert updated["token_version"] == operator["token_version"] + 1
-
-    me = await api.get("/api/v1/auth/me", headers=operator_headers)
-    assert me.status_code == 401
+    assert updated["password_hash"] == operator["password_hash"]
+    assert updated["token_version"] == operator["token_version"]

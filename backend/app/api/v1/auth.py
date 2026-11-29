@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.concurrency import run_in_threadpool
 from pymongo import ReturnDocument
 
-from app.api.deps import get_current_user, get_db
+from app.api.deps import get_current_admin, get_current_user, get_db
 from app.api.v1.common import actor_object_id, client_ip
 from app.core.config import Settings, get_settings
 from app.core.security import create_access_token, hash_password, verify_password
@@ -70,7 +70,7 @@ async def me(user: Annotated[UserOut, Depends(get_current_user)]) -> UserOut:
 async def change_password(
     payload: ChangePasswordRequest,
     request: Request,
-    user: Annotated[UserOut, Depends(get_current_user)],
+    user: Annotated[UserOut, Depends(get_current_admin)],
     db: Annotated[Database, Depends(get_db)],
 ) -> Response:
     document = await get_user_by_id(db, user.id)
