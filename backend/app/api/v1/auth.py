@@ -1,19 +1,25 @@
+from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi.concurrency import run_in_threadpool
+from pymongo import ReturnDocument
 
 from app.api.deps import get_current_user, get_db
+from app.api.v1.common import actor_object_id, client_ip
 from app.core.config import Settings, get_settings
-from app.core.security import create_access_token
+from app.core.security import create_access_token, hash_password, verify_password
 from app.db.mongo import Database
 from app.schemas.auth import LoginRequest, TokenResponse, UserOut
+from app.schemas.users import ChangePasswordRequest
+from app.services.audit import record_audit
 from app.services.auth import authenticate
 from app.services.login_throttle import (
     check_login_allowed,
     clear_login_failures,
     register_login_failure,
 )
-from app.services.users import normalize_email
+from app.services.users import get_user_by_id, normalize_email
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -58,3 +64,54 @@ async def login(
 @router.get("/me", response_model=UserOut)
 async def me(user: Annotated[UserOut, Depends(get_current_user)]) -> UserOut:
     return user
+
+
+@router.patch("/me/password", status_code=status.HTTP_204_NO_CONTENT)
+async def change_password(
+    payload: ChangePasswordRequest,
+    request: Request,
+    user: Annotated[UserOut, Depends(get_current_user)],
+    db: Annotated[Database, Depends(get_db)],
+) -> Response:
+    document = await get_user_by_id(db, user.id)
+    if document is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User is not active",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    valid = await run_in_threadpool(
+        verify_password, payload.current_password, document["password_hash"]
+    )
+    if not valid:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid current password",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    password_hash = await run_in_threadpool(hash_password, payload.new_password)
+    updated = await db.users.find_one_and_update(
+        {"_id": document["_id"], "token_version": document.get("token_version", 0)},
+        {
+            "$set": {"password_hash": password_hash, "updated_at": datetime.now(UTC)},
+            "$inc": {"token_version": 1},
+        },
+        return_document=ReturnDocument.AFTER,
+    )
+    if updated is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Password was changed in another session. Try again.",
+        )
+
+    await record_audit(
+        db,
+        actor_id=actor_object_id(user),
+        action="user.password_change",
+        target=user.email,
+        after={"password_changed": True},
+        ip=client_ip(request),
+    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

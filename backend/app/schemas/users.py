@@ -15,6 +15,15 @@ class CreateUserRequest(BaseModel):
     role: Role = "operator"
 
 
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(
+        min_length=1, max_length=PASSWORD_MAX_LENGTH
+    )
+    new_password: str = Field(
+        min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH
+    )
+
+
 class UpdateUserRequest(BaseModel):
     role: Role | None = None
     active: bool | None = None
