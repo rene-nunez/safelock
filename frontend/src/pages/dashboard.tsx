@@ -23,10 +23,9 @@ export function DashboardPage() {
   const [fitRequest, setFitRequest] = useState(0)
   const devicesQuery = useDevices()
   const eventsQuery = useAccessEvents({ limit: 5 })
-  const devices = (devicesQuery.data ?? []).filter(
-    (device) => device.status === 'active',
-  )
-  const hasLocations = devices.some((device) => device.location !== null)
+  const allDevices = devicesQuery.data ?? []
+  const activeDevices = allDevices.filter((device) => device.status === 'active')
+  const hasLocations = activeDevices.some((device) => device.location !== null)
   const recentEvents = eventsQuery.data?.items ?? []
 
   return (
@@ -42,7 +41,7 @@ export function DashboardPage() {
                 fallback={<Skeleton className="absolute inset-0 rounded-none" />}
               >
                 <DeviceMap
-                  devices={devices}
+                  devices={activeDevices}
                   fitRequest={fitRequest}
                   onFit={() => setFitRequest((value) => value + 1)}
                   fitDisabled={!hasLocations}
@@ -78,7 +77,7 @@ export function DashboardPage() {
                 >
                   <div className="min-w-0">
                     <p className="truncate text-sm">
-                      {devices.find((device) => device.device_id === event.device_id)
+                      {allDevices.find((device) => device.device_id === event.device_id)
                         ?.name ?? (
                         <span className="font-mono">{event.device_id}</span>
                       )}
