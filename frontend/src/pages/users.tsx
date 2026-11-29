@@ -90,9 +90,14 @@ const passwordSchema = z
     message: 'Passwords do not match',
   })
 
+const ownEmailSchema = z.object({
+  email: z.email('Enter a valid email address'),
+})
+
 type CreateValues = z.infer<typeof createUserSchema>
 type EditValues = z.infer<typeof editSchema>
 type PasswordValues = z.infer<typeof passwordSchema>
+type OwnEmailValues = z.infer<typeof ownEmailSchema>
 type NoticeArea = 'page' | 'detail'
 
 function errorMessage(error: unknown): string | null {
@@ -158,8 +163,10 @@ export function UsersPage() {
     setSuccess(null)
     resetEditForm()
     passwordForm.reset()
+    ownEmailForm.reset({ email: currentUser?.email ?? '' })
     updateMutation.reset()
     passwordMutation.reset()
+    emailMutation.reset()
     setSelectedId(null)
   }
 
@@ -178,6 +185,10 @@ export function UsersPage() {
       newPassword: '',
       confirmPassword: '',
     },
+  })
+  const ownEmailForm = useForm<OwnEmailValues>({
+    resolver: zodResolver(ownEmailSchema),
+    defaultValues: { email: currentUser?.email ?? '' },
   })
 
   const createMutation = useMutation({
@@ -212,14 +223,33 @@ export function UsersPage() {
     },
   })
 
+  const emailMutation = useMutation({
+    mutationFn: ({ id, email }: { id: string; email: string }) =>
+      updateUser(id, { email }),
+    onSuccess: () => {
+      signOut()
+      navigate('/login', { replace: true, state: { emailChanged: true } })
+    },
+  })
+
   useEffect(() => {
     resetEditForm(selected ?? undefined)
     passwordForm.reset()
+    ownEmailForm.reset({ email: currentUser?.email ?? '' })
     updateMutation.reset()
     passwordMutation.reset()
+    emailMutation.reset()
     // Reset only when switching users, not after a background refetch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected?.id])
+
+  useEffect(() => {
+    if (currentUser?.email !== undefined) {
+      ownEmailForm.reset({ email: currentUser.email })
+    }
+    // Reset the own-email form when the account is loaded or its email changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentUser?.email])
 
   function onCreate(values: CreateValues) {
     createMutation.mutate(values)
@@ -235,6 +265,11 @@ export function UsersPage() {
     if (Object.keys(input).length === 0) return
 
     updateMutation.mutate({ id: editableUser.id, input })
+  }
+
+  function onSaveOwnEmail(values: OwnEmailValues) {
+    if (!currentUser) return
+    emailMutation.mutate({ id: currentUser.id, email: values.email })
   }
 
   function setActive(active: boolean) {
@@ -426,7 +461,7 @@ export function UsersPage() {
             </div>
             {currentAccount ? (
               <CardDescription>
-                Changing your password signs you out everywhere.
+                Changing your email or password signs you out everywhere.
               </CardDescription>
             ) : null}
           </CardHeader>
@@ -436,6 +471,46 @@ export function UsersPage() {
               message={success?.area === 'detail' ? success.message : null}
             />
             <InlineNotice message={errorMessage(updateMutation.error)} />
+
+            {currentAccount ? (
+              <form
+                noValidate
+                className="grid gap-4"
+                onSubmit={ownEmailForm.handleSubmit(onSaveOwnEmail)}
+              >
+                <FormField
+                  label="Email"
+                  htmlFor="own-email"
+                  error={ownEmailForm.formState.errors.email?.message}
+                >
+                  <Input
+                    id="own-email"
+                    type="email"
+                    autoComplete="email"
+                    disabled={emailMutation.isPending}
+                    {...ownEmailForm.register('email')}
+                  />
+                </FormField>
+                <InlineNotice message={errorMessage(emailMutation.error)} />
+                <FormActions>
+                  <Button
+                    type="submit"
+                    disabled={
+                      emailMutation.isPending || !ownEmailForm.formState.isDirty
+                    }
+                  >
+                    {emailMutation.isPending ? (
+                      <>
+                        <LoaderCircle className="size-4 animate-spin" />
+                        Updating email
+                      </>
+                    ) : (
+                      'Update email'
+                    )}
+                  </Button>
+                </FormActions>
+              </form>
+            ) : null}
 
             {currentAccount ? (
               <form

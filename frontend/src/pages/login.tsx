@@ -26,6 +26,7 @@ type LoginValues = z.infer<typeof loginSchema>
 type LoginLocationState = {
   from?: string
   passwordChanged?: boolean
+  emailChanged?: boolean
 }
 
 const currentTimestamp = () => Date.now()
@@ -139,7 +140,10 @@ export function LoginPage() {
                   (location.state as LoginLocationState | null)?.passwordChanged ===
                   true
                     ? 'Password changed. Sign in with your new password.'
-                    : null
+                    : (location.state as LoginLocationState | null)?.emailChanged ===
+                        true
+                      ? 'Email changed. Sign in with your new email.'
+                      : null
                 }
               />
               <InlineNotice
