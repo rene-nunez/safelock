@@ -191,6 +191,80 @@ async def test_password_reset_invalidates_existing_sessions(
     assert new_me.status_code == 200
 
 
+async def test_admin_changes_operator_email(
+    api: AsyncClient,
+    db: Database,
+    operator: UserDocument,
+    admin_headers: dict[str, str],
+) -> None:
+    old_session = await login_headers(api, OPERATOR_EMAIL, OPERATOR_PASSWORD)
+
+    response = await api.patch(
+        f"/api/v1/users/{operator['_id']}",
+        headers=admin_headers,
+        json={"email": "NEW.Operator@Example.COM"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["email"] == NEW_EMAIL
+
+    old_me = await api.get("/api/v1/auth/me", headers=old_session)
+    old_login = await api.post(
+        "/api/v1/auth/login",
+        json={"email": OPERATOR_EMAIL, "password": OPERATOR_PASSWORD},
+    )
+    new_session = await login_headers(api, NEW_EMAIL, OPERATOR_PASSWORD)
+
+    assert old_me.status_code == 401
+    assert old_login.status_code == 401
+    assert new_session["Authorization"].startswith("Bearer ")
+
+    audit = await db.audit_logs.find_one(
+        {"action": "user.update", "target": NEW_EMAIL}
+    )
+    assert audit is not None
+    assert audit["before"]["email"] == OPERATOR_EMAIL
+    assert audit["after"]["email"] == NEW_EMAIL
+    assert OPERATOR_PASSWORD not in str(audit)
+
+
+async def test_change_email_rejects_duplicate(
+    api: AsyncClient,
+    db: Database,
+    operator: UserDocument,
+    admin_headers: dict[str, str],
+) -> None:
+    response = await api.patch(
+        f"/api/v1/users/{operator['_id']}",
+        headers=admin_headers,
+        json={"email": ADMIN_EMAIL},
+    )
+
+    assert response.status_code == 409
+    stored = await db.users.find_one({"_id": operator["_id"]})
+    assert stored is not None
+    assert stored["email"] == OPERATOR_EMAIL
+    assert stored["token_version"] == operator["token_version"]
+
+
+async def test_unchanged_email_keeps_sessions(
+    api: AsyncClient,
+    operator: UserDocument,
+    admin_headers: dict[str, str],
+) -> None:
+    session = await login_headers(api, OPERATOR_EMAIL, OPERATOR_PASSWORD)
+
+    response = await api.patch(
+        f"/api/v1/users/{operator['_id']}",
+        headers=admin_headers,
+        json={"email": OPERATOR_EMAIL},
+    )
+    me = await api.get("/api/v1/auth/me", headers=session)
+
+    assert response.status_code == 200
+    assert me.status_code == 200
+
+
 async def test_deactivation_invalidates_existing_sessions(
     api: AsyncClient,
     operator: UserDocument,

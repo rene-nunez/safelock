@@ -3,6 +3,7 @@ from typing import Annotated, Any
 from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.concurrency import run_in_threadpool
+from pymongo.errors import DuplicateKeyError
 
 from app.api.deps import get_current_admin, get_db
 from app.api.v1.common import Limit, Offset
@@ -17,6 +18,7 @@ from app.services.users import (
     create_user,
     get_user_by_id,
     list_users,
+    normalize_email,
     update_user,
     user_to_out,
 )
@@ -91,15 +93,23 @@ async def update_user_endpoint(
         )
 
     updates: dict[str, Any] = {}
+    email_changed = False
     if payload.role is not None:
         updates["role"] = payload.role
     if payload.active is not None:
         updates["active"] = payload.active
+    if payload.email is not None:
+        email = normalize_email(str(payload.email))
+        if email != target["email"]:
+            updates["email"] = email
+            email_changed = True
     if payload.password is not None:
         updates["password_hash"] = await run_in_threadpool(
             hash_password, payload.password
         )
-        updates["token_version"] = target.get("token_version", 0) + 1
+
+    if not updates:
+        return user_to_out(target)
 
     removing_admin = (
         target["role"] == "admin"
@@ -114,16 +124,35 @@ async def update_user_endpoint(
                 detail="At least one active administrator is required",
             )
 
-    updated = await update_user(db, target["_id"], updates)
+    invalidate_sessions = email_changed or payload.password is not None
+    try:
+        updated = await update_user(
+            db,
+            target["_id"],
+            updates,
+            expected_token_version=target.get("token_version", 0),
+            invalidate_sessions=invalidate_sessions,
+        )
+    except DuplicateKeyError as error:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A user with that email already exists",
+        ) from error
     if updated is None:
+        if invalidate_sessions:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="User was updated in another session. Try again.",
+            )
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
         )
 
-    after: dict[str, Any] = {
-        "role": updated["role"],
-        "active": updated["active"],
-    }
+    before: dict[str, Any] = {"role": target["role"], "active": target["active"]}
+    after: dict[str, Any] = {"role": updated["role"], "active": updated["active"]}
+    if email_changed:
+        before["email"] = target["email"]
+        after["email"] = updated["email"]
     if payload.password is not None:
         after["password_changed"] = True
 
@@ -132,7 +161,7 @@ async def update_user_endpoint(
         actor_id=ObjectId(admin.id),
         action="user.update",
         target=updated["email"],
-        before={"role": target["role"], "active": target["active"]},
+        before=before,
         after=after,
         ip=_client_ip(request),
     )

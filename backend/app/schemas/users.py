@@ -26,6 +26,7 @@ class ChangePasswordRequest(BaseModel):
 
 class UpdateUserRequest(BaseModel):
     role: Role | None = None
+    email: EmailStr | None = None
     active: bool | None = None
     password: str | None = Field(
         default=None,
@@ -35,6 +36,11 @@ class UpdateUserRequest(BaseModel):
 
     @model_validator(mode="after")
     def require_a_change(self) -> Self:
-        if self.role is None and self.active is None and self.password is None:
+        if (
+            self.role is None
+            and self.email is None
+            and self.active is None
+            and self.password is None
+        ):
             raise ValueError("At least one field must be provided")
         return self

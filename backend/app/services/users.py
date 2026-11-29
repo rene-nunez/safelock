@@ -85,10 +85,20 @@ async def count_active_admins(db: Database, exclude_id: ObjectId | None = None) 
 
 
 async def update_user(
-    db: Database, user_id: ObjectId, updates: dict[str, Any]
+    db: Database,
+    user_id: ObjectId,
+    updates: dict[str, Any],
+    *,
+    expected_token_version: int | None = None,
+    invalidate_sessions: bool = False,
 ) -> UserDocument | None:
+    query: dict[str, Any] = {"_id": user_id}
+    change: dict[str, Any] = {"$set": updates}
+    if invalidate_sessions:
+        query["token_version"] = expected_token_version
+        change["$inc"] = {"token_version": 1}
     return await db.users.find_one_and_update(
-        {"_id": user_id},
-        {"$set": updates},
+        query,
+        change,
         return_document=ReturnDocument.AFTER,
     )
