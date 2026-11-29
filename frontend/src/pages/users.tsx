@@ -73,7 +73,7 @@ const editSchema = z.object({
 
 const ownAccountSchema = z
   .object({
-    email: z.email('Enter a valid email address'),
+    email: z.union([z.literal(''), z.email('Enter a valid email address')]),
     currentPassword: z.string(),
     newPassword: z.string(),
     confirmPassword: z.string(),
@@ -186,7 +186,7 @@ export function UsersPage() {
 
   function resetOwnAccountForm() {
     ownAccountForm.reset({
-      email: currentUser?.email ?? '',
+      email: '',
       currentPassword: '',
       newPassword: '',
       confirmPassword: '',
@@ -213,7 +213,7 @@ export function UsersPage() {
   const ownAccountForm = useForm<OwnAccountValues>({
     resolver: zodResolver(ownAccountSchema),
     defaultValues: {
-      email: currentUser?.email ?? '',
+      email: '',
       currentPassword: '',
       newPassword: '',
       confirmPassword: '',
@@ -246,7 +246,7 @@ export function UsersPage() {
   const ownAccountMutation = useMutation({
     mutationFn: (values: OwnAccountValues) => {
       const input: UpdateOwnAccountInput = {}
-      if (values.email !== currentUser?.email) input.email = values.email
+      if (values.email !== '') input.email = values.email
       if (values.newPassword !== '') {
         input.currentPassword = values.currentPassword
         input.newPassword = values.newPassword
@@ -254,7 +254,7 @@ export function UsersPage() {
       return updateOwnAccount(input)
     },
     onSuccess: (_data, values) => {
-      const emailChanged = values.email !== currentUser?.email
+      const emailChanged = values.email !== ''
       const passwordChanged = values.newPassword !== ''
       signOut()
       navigate('/login', {
@@ -298,7 +298,7 @@ export function UsersPage() {
   }
 
   function onSaveOwnAccount(values: OwnAccountValues) {
-    if (values.email === currentUser?.email && values.newPassword === '') return
+    if (values.email === '' && values.newPassword === '') return
     ownAccountMutation.mutate(values)
   }
 
@@ -509,7 +509,7 @@ export function UsersPage() {
                 onSubmit={ownAccountForm.handleSubmit(onSaveOwnAccount)}
               >
                 <FormField
-                  label="Email"
+                  label="New email"
                   htmlFor="own-email"
                   error={ownAccountForm.formState.errors.email?.message}
                 >
@@ -517,6 +517,7 @@ export function UsersPage() {
                     id="own-email"
                     type="email"
                     autoComplete="email"
+                    placeholder={currentUser?.email ?? ''}
                     disabled={ownAccountMutation.isPending}
                     {...ownAccountForm.register('email')}
                   />
