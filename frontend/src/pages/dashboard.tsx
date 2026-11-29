@@ -83,9 +83,12 @@ export function DashboardPage() {
                         <span className="font-mono">{event.device_id}</span>
                       )}
                     </p>
-                    <p className="text-xs text-muted-foreground">
-                      <EventTime value={event.ts} /> · {event.reason}
-                    </p>
+                    <div className="mt-0.5 flex flex-col text-xs text-muted-foreground">
+                      <EventTime value={event.ts} />
+                      <span className="capitalize">
+                        {event.source} · {event.reason}
+                      </span>
+                    </div>
                   </div>
                   <Badge
                     variant={
