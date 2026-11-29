@@ -61,7 +61,7 @@ function FitDevices({
     const latestPoints = pointsRef.current
     if (latestPoints.length === 0) return
     if (latestPoints.length === 1) {
-      map.setView(latestPoints[0], 16)
+      map.setView(latestPoints[0], 17)
       return
     }
     map.fitBounds(L.latLngBounds(latestPoints), {
