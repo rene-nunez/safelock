@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Cpu, Lock, LogOut, Menu, type LucideIcon } from 'lucide-react'
-import { Link, useLocation } from 'react-router-dom'
+import { Cpu, KeyRound, Lock, LogOut, Menu, type LucideIcon } from 'lucide-react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 
 import { NAV_ITEMS } from '@/components/layout/nav'
 import { Button } from '@/components/ui/button'
@@ -139,6 +139,7 @@ function SystemStatus({ status }: { status: SystemStatusInfo }) {
 
 function AccountMenu() {
   const { user, signOut } = useAuth()
+  const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
 
@@ -187,6 +188,17 @@ function AccountMenu() {
             )}
           </div>
           <div className="my-1 h-px bg-border" />
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false)
+              navigate('/account')
+            }}
+            className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+          >
+            <KeyRound className="size-4" />
+            Change password
+          </button>
           <button
             type="button"
             onClick={() => {

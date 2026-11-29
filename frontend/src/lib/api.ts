@@ -179,7 +179,12 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
 
   if (!response.ok) {
-    if (response.status === 401 && path !== '/auth/login') {
+    // A wrong current password is a form error, not an expired session.
+    if (
+      response.status === 401 &&
+      path !== '/auth/login' &&
+      path !== '/auth/me/password'
+    ) {
       window.dispatchEvent(new Event(UNAUTHORIZED_EVENT))
     }
     const detail = await readErrorDetail(response)
@@ -242,6 +247,19 @@ export function updateUser(id: string, input: UpdateUserInput): Promise<User> {
   return request<User>(`/users/${id}`, {
     method: 'PATCH',
     body: JSON.stringify(input),
+  })
+}
+
+export function changePassword(
+  currentPassword: string,
+  newPassword: string,
+): Promise<void> {
+  return request<void>('/auth/me/password', {
+    method: 'PATCH',
+    body: JSON.stringify({
+      current_password: currentPassword,
+      new_password: newPassword,
+    }),
   })
 }
 
