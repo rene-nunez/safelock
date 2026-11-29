@@ -8,7 +8,13 @@ import { z } from 'zod'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
 import { EventTime } from '@/components/ui/event-time'
 import { FormActions } from '@/components/ui/form-actions'
 import { FormField } from '@/components/ui/form-field'
@@ -385,20 +391,27 @@ export function UsersPage() {
         </Card>
 
         <Card>
-          <CardHeader className="flex-row items-center justify-between gap-4">
-            <CardTitle className="min-w-0 flex-1 break-words leading-snug">
-              {selected ? selected.email : 'Select a user'}
-            </CardTitle>
-            {selected ? (
-              <Button
-                className="shrink-0"
-                variant="ghost"
-                size="icon"
-                aria-label="Close details"
-                onClick={closeDetail}
-              >
-                <X className="size-4" />
-              </Button>
+          <CardHeader>
+            <div className="flex items-center justify-between gap-4">
+              <CardTitle className="min-w-0 flex-1 break-words leading-snug">
+                {selected ? selected.email : 'Select a user'}
+              </CardTitle>
+              {selected ? (
+                <Button
+                  className="shrink-0"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Close details"
+                  onClick={closeDetail}
+                >
+                  <X className="size-4" />
+                </Button>
+              ) : null}
+            </div>
+            {currentAccount ? (
+              <CardDescription>
+                Changing your password signs you out everywhere.
+              </CardDescription>
             ) : null}
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
@@ -416,9 +429,6 @@ export function UsersPage() {
                   passwordMutation.mutate(values),
                 )}
               >
-                <p className="text-sm text-muted-foreground">
-                  Changing your password signs you out everywhere.
-                </p>
                 <FormField
                   label="Current password"
                   htmlFor="current-password"
