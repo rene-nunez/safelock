@@ -58,6 +58,7 @@ const createUserSchema = z.object({
 
 const editSchema = z.object({
   role: z.enum(['admin', 'operator']),
+  email: z.email('Enter a valid email address'),
   password: z
     .string()
     .refine(
@@ -104,7 +105,14 @@ function errorMessage(error: unknown): string | null {
 }
 
 function updateMessage(input: UpdateUserInput): string {
-  if (input.password !== undefined) return 'User updated.'
+  const changes = [
+    input.role,
+    input.email,
+    input.active,
+    input.password,
+  ].filter((value) => value !== undefined).length
+  if (changes > 1 || input.password !== undefined) return 'User updated.'
+  if (input.email !== undefined) return 'Email updated.'
   if (input.active === true) return 'User activated.'
   if (input.active === false) return 'User deactivated.'
   return 'Role updated.'
@@ -139,7 +147,11 @@ export function UsersPage() {
   }
 
   function resetEditForm(user?: User) {
-    editForm.reset({ role: user?.role ?? 'operator', password: '' })
+    editForm.reset({
+      role: user?.role ?? 'operator',
+      email: user?.email ?? '',
+      password: '',
+    })
   }
 
   function closeDetail() {
@@ -157,7 +169,7 @@ export function UsersPage() {
   })
   const editForm = useForm<EditValues>({
     resolver: zodResolver(editSchema),
-    defaultValues: { role: 'operator', password: '' },
+    defaultValues: { role: 'operator', email: '', password: '' },
   })
   const passwordForm = useForm<PasswordValues>({
     resolver: zodResolver(passwordSchema),
@@ -216,8 +228,12 @@ export function UsersPage() {
   function onSave(values: EditValues) {
     if (!editableUser) return
 
-    const input: UpdateUserInput = { role: values.role }
+    const input: UpdateUserInput = {}
+    if (values.role !== editableUser.role) input.role = values.role
+    if (values.email !== editableUser.email) input.email = values.email
     if (values.password !== '') input.password = values.password
+    if (Object.keys(input).length === 0) return
+
     updateMutation.mutate({ id: editableUser.id, input })
   }
 
@@ -484,7 +500,7 @@ export function UsersPage() {
             ) : (
               <form
                 noValidate
-                className="grid gap-4 sm:grid-cols-2"
+                className="grid gap-4"
                 onSubmit={editForm.handleSubmit(onSave)}
               >
                 <FormField
@@ -498,6 +514,19 @@ export function UsersPage() {
                   </Select>
                 </FormField>
                 <FormField
+                  label="Email"
+                  htmlFor="edit-email"
+                  error={editForm.formState.errors.email?.message}
+                >
+                  <Input
+                    id="edit-email"
+                    type="email"
+                    autoComplete="off"
+                    placeholder="operator@example.com"
+                    {...editForm.register('email')}
+                  />
+                </FormField>
+                <FormField
                   label="New password"
                   htmlFor="edit-password"
                   error={editForm.formState.errors.password?.message}
@@ -508,7 +537,7 @@ export function UsersPage() {
                     {...editForm.register('password')}
                   />
                 </FormField>
-                <FormActions className="sm:col-span-2">
+                <FormActions>
                   <Button
                     type="submit"
                     disabled={

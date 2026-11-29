@@ -225,6 +225,7 @@ export type CreateUserInput = {
 
 export type UpdateUserInput = {
   role?: Role
+  email?: string
   active?: boolean
   password?: string
 }
