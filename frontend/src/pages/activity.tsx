@@ -2,7 +2,7 @@ import { useState } from 'react'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { EventTime } from '@/components/ui/event-time'
 import { InlineNotice } from '@/components/ui/inline-notice'
 import { Label } from '@/components/ui/label'
@@ -57,19 +57,17 @@ export function ActivityPage() {
   const devices = devicesQuery.data ?? []
   const items = eventsQuery.data?.items ?? []
   const total = eventsQuery.data?.total ?? 0
+  const page = Math.floor(offset / limit) + 1
   const pages = Math.max(1, Math.ceil(total / limit))
 
   return (
     <Card>
-      <CardHeader className="flex-row flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col gap-1.5">
-          <CardTitle>Activity</CardTitle>
+      <CardContent className="flex flex-col">
+        <div className="flex items-baseline gap-2 pb-3">
+          <span className="text-2xl font-semibold tabular-nums">{total}</span>
+          <span className="text-xs text-muted-foreground">events</span>
         </div>
-        <Badge variant="outline" className="tabular-nums">
-          {total} events
-        </Badge>
-      </CardHeader>
-      <CardContent>
+
         <div className="flex flex-wrap items-end gap-3">
           <div className="grid w-56 gap-2">
             <Label htmlFor="activity-device">Device</Label>
@@ -111,10 +109,10 @@ export function ActivityPage() {
         ) : eventsQuery.isError && eventsQuery.data === undefined ? (
           <InlineNotice
             message={errorMessage(eventsQuery.error)}
-            className="mx-auto my-12 max-w-md"
+            className="my-4"
           />
         ) : items.length === 0 ? (
-          <p className="py-12 text-center text-sm text-muted-foreground">
+          <p className="py-10 text-center text-sm text-muted-foreground">
             No access events yet.
           </p>
         ) : (
@@ -135,7 +133,7 @@ export function ActivityPage() {
                 {items.map((event) => (
                   <tr
                     key={event.id}
-                    className="border-b border-border/60 align-top last:border-0"
+                    className="border-b border-border/60 last:border-0"
                   >
                     <td className="py-3 pr-3 whitespace-nowrap text-muted-foreground">
                       <EventTime value={event.ts} />
@@ -170,26 +168,28 @@ export function ActivityPage() {
         )}
 
         {total > limit ? (
-          <div className="mt-4 flex items-center justify-end gap-3">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={offset === 0}
-              onClick={() => setOffset(Math.max(0, offset - limit))}
-            >
-              Previous
-            </Button>
-            <span className="text-xs tabular-nums text-muted-foreground">
-              Page {Math.floor(offset / limit) + 1} of {pages}
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4 text-sm">
+            <span className="tabular-nums text-muted-foreground">
+              Page {page} of {pages}
             </span>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={offset + limit >= total}
-              onClick={() => setOffset(offset + limit)}
-            >
-              Next
-            </Button>
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={offset === 0}
+                onClick={() => setOffset(Math.max(0, offset - limit))}
+              >
+                Previous
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={offset + limit >= total}
+                onClick={() => setOffset(offset + limit)}
+              >
+                Next
+              </Button>
+            </div>
           </div>
         ) : null}
       </CardContent>
