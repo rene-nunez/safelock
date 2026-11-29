@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronRight, UserPlus, X } from 'lucide-react'
+import { ChevronRight, LoaderCircle, UserPlus, X } from 'lucide-react'
 import { useForm } from 'react-hook-form'
+import { useNavigate } from 'react-router-dom'
 import { z } from 'zod'
 
 import { Badge } from '@/components/ui/badge'
@@ -21,6 +22,7 @@ import { useAuth } from '@/hooks/use-auth'
 import { useConfirm } from '@/hooks/use-confirm'
 import {
   ApiError,
+  changePassword,
   createUser,
   isBackendUnavailable,
   listUsers,
@@ -61,8 +63,29 @@ const editSchema = z.object({
     ),
 })
 
+const passwordSchema = z
+  .object({
+    currentPassword: z.string().min(1, 'Enter your current password'),
+    newPassword: z
+      .string()
+      .min(
+        PASSWORD_MIN_LENGTH,
+        `Use at least ${PASSWORD_MIN_LENGTH} characters`,
+      )
+      .max(
+        PASSWORD_MAX_LENGTH,
+        `Use at most ${PASSWORD_MAX_LENGTH} characters`,
+      ),
+    confirmPassword: z.string().min(1, 'Confirm your new password'),
+  })
+  .refine((values) => values.newPassword === values.confirmPassword, {
+    path: ['confirmPassword'],
+    message: 'Passwords do not match',
+  })
+
 type CreateValues = z.infer<typeof createUserSchema>
 type EditValues = z.infer<typeof editSchema>
+type PasswordValues = z.infer<typeof passwordSchema>
 type NoticeArea = 'page' | 'detail'
 
 function errorMessage(error: unknown): string | null {
@@ -82,9 +105,10 @@ function updateMessage(input: UpdateUserInput): string {
 }
 
 export function UsersPage() {
-  const { user: currentUser } = useAuth()
+  const { user: currentUser, signOut } = useAuth()
   const { confirm, dialog } = useConfirm()
   const queryClient = useQueryClient()
+  const navigate = useNavigate()
   const [createOpen, setCreateOpen] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [success, setSuccess] = useState<{
@@ -99,6 +123,8 @@ export function UsersPage() {
 
   const users = usersQuery.data ?? []
   const selected = users.find((item) => item.id === selectedId) ?? null
+  const currentAccount =
+    selected !== null && selected.id === currentUser?.id ? selected : null
   const editableUser =
     selected !== null && selected.id !== currentUser?.id ? selected : null
 
@@ -113,7 +139,9 @@ export function UsersPage() {
   function closeDetail() {
     setSuccess(null)
     resetEditForm()
+    passwordForm.reset()
     updateMutation.reset()
+    passwordMutation.reset()
     setSelectedId(null)
   }
 
@@ -124,6 +152,14 @@ export function UsersPage() {
   const editForm = useForm<EditValues>({
     resolver: zodResolver(editSchema),
     defaultValues: { role: 'operator', password: '' },
+  })
+  const passwordForm = useForm<PasswordValues>({
+    resolver: zodResolver(passwordSchema),
+    defaultValues: {
+      currentPassword: '',
+      newPassword: '',
+      confirmPassword: '',
+    },
   })
 
   const createMutation = useMutation({
@@ -149,9 +185,20 @@ export function UsersPage() {
     },
   })
 
+  const passwordMutation = useMutation({
+    mutationFn: ({ currentPassword, newPassword }: PasswordValues) =>
+      changePassword(currentPassword, newPassword),
+    onSuccess: () => {
+      signOut()
+      navigate('/login', { replace: true, state: { passwordChanged: true } })
+    },
+  })
+
   useEffect(() => {
     resetEditForm(selected ?? undefined)
+    passwordForm.reset()
     updateMutation.reset()
+    passwordMutation.reset()
     // Reset only when switching users, not after a background refetch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected?.id])
@@ -283,17 +330,13 @@ export function UsersPage() {
                     <li key={entry.id}>
                       <button
                         type="button"
-                        disabled={own}
                         aria-current={active ? 'true' : undefined}
                         onClick={() => {
                           setSuccess(null)
                           setSelectedId(entry.id)
                         }}
                         className={cn(
-                          'flex w-full flex-wrap items-center gap-x-3 gap-y-2 px-6 py-3 text-left transition-colors',
-                          own
-                            ? 'cursor-default'
-                            : 'hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/60',
+                          'flex w-full flex-wrap items-center gap-x-3 gap-y-2 px-6 py-3 text-left transition-colors hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/60',
                           active && 'bg-accent',
                         )}
                       >
@@ -331,11 +374,7 @@ export function UsersPage() {
                         <Badge variant={entry.active ? 'success' : 'muted'}>
                           {entry.active ? 'Active' : 'Inactive'}
                         </Badge>
-                        {own ? (
-                          <span className="size-4 shrink-0" aria-hidden />
-                        ) : (
-                          <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-                        )}
+                        <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
                       </button>
                     </li>
                   )
@@ -369,7 +408,66 @@ export function UsersPage() {
             />
             <InlineNotice message={errorMessage(updateMutation.error)} />
 
-            {!editableUser ? (
+            {currentAccount ? (
+              <form
+                noValidate
+                className="grid gap-4"
+                onSubmit={passwordForm.handleSubmit((values) =>
+                  passwordMutation.mutate(values),
+                )}
+              >
+                <p className="text-sm text-muted-foreground">
+                  Changing your password signs you out everywhere.
+                </p>
+                <FormField
+                  label="Current password"
+                  htmlFor="current-password"
+                  error={passwordForm.formState.errors.currentPassword?.message}
+                >
+                  <PasswordInput
+                    autoComplete="current-password"
+                    disabled={passwordMutation.isPending}
+                    {...passwordForm.register('currentPassword')}
+                  />
+                </FormField>
+                <FormField
+                  label="New password"
+                  htmlFor="new-own-password"
+                  hint={`At least ${PASSWORD_MIN_LENGTH} characters`}
+                  error={passwordForm.formState.errors.newPassword?.message}
+                >
+                  <PasswordInput
+                    autoComplete="new-password"
+                    disabled={passwordMutation.isPending}
+                    {...passwordForm.register('newPassword')}
+                  />
+                </FormField>
+                <FormField
+                  label="Confirm new password"
+                  htmlFor="confirm-own-password"
+                  error={passwordForm.formState.errors.confirmPassword?.message}
+                >
+                  <PasswordInput
+                    autoComplete="new-password"
+                    disabled={passwordMutation.isPending}
+                    {...passwordForm.register('confirmPassword')}
+                  />
+                </FormField>
+                <InlineNotice message={errorMessage(passwordMutation.error)} />
+                <FormActions>
+                  <Button type="submit" disabled={passwordMutation.isPending}>
+                    {passwordMutation.isPending ? (
+                      <>
+                        <LoaderCircle className="size-4 animate-spin" />
+                        Changing password
+                      </>
+                    ) : (
+                      'Change password'
+                    )}
+                  </Button>
+                </FormActions>
+              </form>
+            ) : !editableUser ? (
               <p className="py-6 text-center text-sm text-muted-foreground">
                 Select a user from the list.
               </p>

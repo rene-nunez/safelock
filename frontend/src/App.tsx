@@ -4,7 +4,6 @@ import { AuthProvider } from '@/components/auth/auth-provider'
 import { RequireAdmin } from '@/components/auth/require-admin'
 import { RequireAuth } from '@/components/auth/require-auth'
 import { AppShell } from '@/components/layout/app-shell'
-import { AccountPage } from '@/pages/account'
 import { ActivityPage } from '@/pages/activity'
 import { AuditPage } from '@/pages/audit'
 import { CardholdersPage } from '@/pages/cardholders'
@@ -26,7 +25,6 @@ export default function App() {
               <Route path="cardholders" element={<CardholdersPage />} />
               <Route path="devices" element={<DevicesPage />} />
               <Route path="activity" element={<ActivityPage />} />
-              <Route path="account" element={<AccountPage />} />
               <Route
                 path="audit"
                 element={

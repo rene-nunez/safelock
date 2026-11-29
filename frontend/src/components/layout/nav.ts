@@ -3,7 +3,6 @@ import {
   ClipboardList,
   Cpu,
   IdCardLanyard,
-  KeyRound,
   LayoutDashboard,
   Users,
   type LucideIcon,
@@ -43,12 +42,6 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Activity',
     description: 'Access decisions reported by devices.',
     icon: Activity,
-  },
-  {
-    to: '/account',
-    label: 'Account',
-    description: 'Change your account password.',
-    icon: KeyRound,
   },
   {
     to: '/audit',
