@@ -4,13 +4,7 @@ import { Search } from 'lucide-react'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { EventTime } from '@/components/ui/event-time'
 import { InlineNotice } from '@/components/ui/inline-notice'
 import { Input } from '@/components/ui/input'
@@ -49,18 +43,12 @@ export function AuditPage() {
 
   return (
     <Card>
-      <CardHeader className="flex-row flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col gap-1.5">
-          <CardTitle>Audit log</CardTitle>
-          <CardDescription>
-            Administrative actions recorded by the backend.
-          </CardDescription>
+      <CardContent className="flex flex-col">
+        <div className="flex items-baseline gap-2 pb-3">
+          <span className="text-2xl font-semibold tabular-nums">{total}</span>
+          <span className="text-xs text-muted-foreground">entries</span>
         </div>
-        <Badge variant="outline" className="tabular-nums">
-          {total} entries
-        </Badge>
-      </CardHeader>
-      <CardContent>
+
         <form
           className="flex flex-wrap items-end gap-3"
           onSubmit={(event) => {
@@ -116,10 +104,10 @@ export function AuditPage() {
         ) : auditQuery.isError && auditQuery.data === undefined ? (
           <InlineNotice
             message={errorMessage(auditQuery.error)}
-            className="mx-auto my-12 max-w-md"
+            className="my-4"
           />
         ) : items.length === 0 ? (
-          <p className="py-12 text-center text-sm text-muted-foreground">
+          <p className="py-10 text-center text-sm text-muted-foreground">
             No audit entries match this filter.
           </p>
         ) : (
@@ -139,7 +127,7 @@ export function AuditPage() {
                 {items.map((entry) => (
                   <tr
                     key={entry.id}
-                    className="border-b border-border/60 align-top last:border-0"
+                    className="border-b border-border/60 last:border-0"
                   >
                     <td className="py-3 pr-3 whitespace-nowrap text-muted-foreground">
                       <EventTime value={entry.ts} />
@@ -161,7 +149,7 @@ export function AuditPage() {
                         <summary className="cursor-pointer text-xs text-muted-foreground underline-offset-4 hover:underline">
                           View
                         </summary>
-                        <pre className="mt-2 max-w-md overflow-x-auto rounded-md border border-border bg-background/60 p-3 text-[11px] text-muted-foreground">
+                        <pre className="mt-2 max-w-md overflow-x-auto rounded-lg border border-border bg-secondary/20 p-3 text-[11px] leading-relaxed text-muted-foreground">
                           {JSON.stringify(
                             { before: entry.before, after: entry.after },
                             null,
@@ -177,7 +165,7 @@ export function AuditPage() {
           </div>
         )}
 
-        <div className="mt-4 flex items-center justify-between border-t border-border pt-4 text-sm">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4 text-sm">
           <span className="tabular-nums text-muted-foreground">
             Page {page} of {pages}
           </span>
