@@ -553,8 +553,8 @@ export function DeviceDetailPanel({
                             : 'Reactivate device?',
                         description:
                           status === 'active'
-                            ? 'The device will keep its history but stop operating.'
-                            : 'The device will be able to operate again.',
+                            ? 'All access will be denied and the device removed from the map. Its history and lock setting are kept.'
+                            : 'Access returns to the previous lock setting.',
                         confirmLabel:
                           status === 'active' ? 'Retire' : 'Reactivate',
                         onConfirm: () =>
