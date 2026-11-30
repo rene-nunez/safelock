@@ -15,7 +15,7 @@ export function SafelockLogo({ className }: SafelockLogoProps) {
       <svg
         aria-hidden="true"
         viewBox="6 5 20 21"
-        className="size-[1em] -translate-y-[0.1em] shrink-0"
+        className="size-[1.15em] -translate-y-[0.13em] shrink-0"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
       >
