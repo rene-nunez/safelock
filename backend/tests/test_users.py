@@ -347,6 +347,26 @@ async def test_last_admin_guard_blocks_removing_final_admin(
     assert stored["role"] == "admin"
 
 
+async def test_update_user_ignores_blank_email(
+    api: AsyncClient,
+    db: Database,
+    operator: UserDocument,
+    admin_headers: dict[str, str],
+) -> None:
+    response = await api.patch(
+        f"/api/v1/users/{operator['_id']}",
+        headers=admin_headers,
+        json={"email": "", "role": "admin"},
+    )
+
+    assert response.status_code == 200
+    stored = await db.users.find_one({"_id": operator["_id"]})
+    assert stored is not None
+    assert stored["email"] == OPERATOR_EMAIL
+    assert stored["role"] == "admin"
+    assert stored["token_version"] == operator["token_version"]
+
+
 async def test_update_rejects_empty_payload(
     api: AsyncClient,
     operator: UserDocument,

@@ -59,6 +59,13 @@ class UpdateUserRequest(BaseModel):
         max_length=PASSWORD_MAX_LENGTH,
     )
 
+    @field_validator("email", mode="before")
+    @classmethod
+    def blank_email_is_omitted(cls, value: object) -> object:
+        if isinstance(value, str) and value.strip() == "":
+            return None
+        return value
+
     @model_validator(mode="after")
     def require_a_change(self) -> Self:
         if (
