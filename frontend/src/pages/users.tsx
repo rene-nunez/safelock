@@ -59,7 +59,7 @@ const createUserSchema = z.object({
 
 const editSchema = z.object({
   role: z.enum(['admin', 'operator']),
-  email: z.email('Enter a valid email address'),
+  email: z.union([z.literal(''), z.email('Enter a valid email address')]),
   password: z
     .string()
     .refine(
@@ -179,7 +179,7 @@ export function UsersPage() {
   function resetEditForm(user?: User) {
     editForm.reset({
       role: user?.role ?? 'operator',
-      email: user?.email ?? '',
+      email: '',
       password: '',
     })
   }
@@ -290,7 +290,7 @@ export function UsersPage() {
 
     const input: UpdateUserInput = {}
     if (values.role !== editableUser.role) input.role = values.role
-    if (values.email !== editableUser.email) input.email = values.email
+    if (values.email !== '') input.email = values.email
     if (values.password !== '') input.password = values.password
     if (Object.keys(input).length === 0) return
 
@@ -597,7 +597,7 @@ export function UsersPage() {
                   </Select>
                 </FormField>
                 <FormField
-                  label="Email"
+                  label="New email"
                   htmlFor="edit-email"
                   error={editForm.formState.errors.email?.message}
                 >
@@ -605,7 +605,7 @@ export function UsersPage() {
                     id="edit-email"
                     type="email"
                     autoComplete="off"
-                    placeholder="operator@example.com"
+                    placeholder={editableUser.email}
                     {...editForm.register('email')}
                   />
                 </FormField>
