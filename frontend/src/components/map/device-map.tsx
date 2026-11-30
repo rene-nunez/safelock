@@ -114,8 +114,15 @@ export function DeviceMap({
                   <div>
                     <p className="text-sm font-medium">{device.name}</p>
                     <p className="text-xs text-muted-foreground">
-                      <span className="font-mono">{device.device_id}</span> ·{' '}
                       {device.site ?? 'No site'}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Last seen{' '}
+                      {device.last_seen ? (
+                        <EventTime value={device.last_seen} />
+                      ) : (
+                        'Never'
+                      )}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -123,23 +130,18 @@ export function DeviceMap({
                       {device.online ? 'Online' : 'Offline'}
                     </Badge>
                     <Badge variant={device.locked ? 'danger' : 'outline'}>
-                      {device.locked ? 'Locked (remote)' : 'Unlocked'}
+                      {device.locked ? 'Locked' : 'Unlocked'}
                     </Badge>
                     {device.requires_pin ? (
                       <Badge variant="secondary">PIN</Badge>
                     ) : null}
                   </div>
-                  <p className="text-xs text-muted-foreground">
-                    Last seen{' '}
-                    {device.last_seen ? (
-                      <EventTime value={device.last_seen} />
-                    ) : (
-                      'Never'
-                    )}
-                  </p>
                   <Link
                     to={`/devices?device=${encodeURIComponent(device.device_id)}`}
-                    className="text-xs underline underline-offset-4"
+                    className={cn(
+                      buttonVariants({ size: 'sm' }),
+                      'mt-2 text-brand-foreground!',
+                    )}
                   >
                     Manage device
                   </Link>
