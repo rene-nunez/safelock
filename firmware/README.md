@@ -2,6 +2,10 @@
 
 Before flashing, replace the broker values and the placeholder CA in `include/mqtt_config.h` with the real deployment values. The CA is public; only the broker private key must stay private. `setInsecure()` is never used.
 
+## Hardware notes
+
+`SD_CS` (GPIO2) is a strapping pin; no external pull-up, or uploads fail. `RFID_SS` (GPIO5) is strapping too but needs a high boot level, so its pull-up is fine.
+
 ## First boot
 
 The serial command prompt is announced on every boot at 115200 baud; type `help` to see the commands. A new device waits for provisioning before starting WiFi or MQTT. Stage each value, review it with `show`, then commit:

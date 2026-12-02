@@ -17,7 +17,7 @@
 #define NUMPAD_COL_3 33
 
 // microSD
-#define SD_CS 2 // 10k pull-up to 3V3
+#define SD_CS 2 // strapping pin; no external pull-up (blocks flashing)
 
 // SSD1306 OLED, RES pin tied to 3V3
 #define OLED_CS 13
