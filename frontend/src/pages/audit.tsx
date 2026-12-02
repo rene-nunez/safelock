@@ -106,13 +106,13 @@ export function AuditPage() {
         </div>
 
         <form
-          className="flex flex-wrap items-end gap-3"
+          className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end"
           onSubmit={(event) => {
             event.preventDefault()
             applyFilter()
           }}
         >
-          <div className="grid w-56 gap-2">
+          <div className="grid gap-2 sm:w-56">
             <Label htmlFor="audit-action">Action</Label>
             <Input
               id="audit-action"
@@ -121,38 +121,40 @@ export function AuditPage() {
               onChange={(event) => setDraftAction(event.target.value)}
             />
           </div>
-          <Button type="submit" variant="outline">
-            <Search className="size-4" />
-            Filter
-          </Button>
-          {action ? (
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => {
-                setDraftAction('')
-                setAction('')
-                setOffset(0)
-                setExpandedId(null)
-              }}
-            >
-              Clear
+          <div className="flex flex-wrap items-end gap-2 sm:contents">
+            <Button type="submit" variant="outline">
+              <Search className="size-4" />
+              Filter
             </Button>
-          ) : null}
-          <div className="ml-auto grid w-28 gap-2">
-            <Label htmlFor="audit-limit">Per page</Label>
-            <Select
-              id="audit-limit"
-              value={limit}
-              onChange={(event) => {
-                setLimit(Number(event.target.value))
-                setOffset(0)
-              }}
-            >
-              <option value={25}>25</option>
-              <option value={50}>50</option>
-              <option value={100}>100</option>
-            </Select>
+            {action ? (
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => {
+                  setDraftAction('')
+                  setAction('')
+                  setOffset(0)
+                  setExpandedId(null)
+                }}
+              >
+                Clear
+              </Button>
+            ) : null}
+            <div className="grid w-24 shrink-0 gap-2 sm:ml-auto sm:w-28">
+              <Label htmlFor="audit-limit">Per page</Label>
+              <Select
+                id="audit-limit"
+                value={limit}
+                onChange={(event) => {
+                  setLimit(Number(event.target.value))
+                  setOffset(0)
+                }}
+              >
+                <option value={25}>25</option>
+                <option value={50}>50</option>
+                <option value={100}>100</option>
+              </Select>
+            </div>
           </div>
         </form>
 
