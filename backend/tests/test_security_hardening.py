@@ -15,6 +15,29 @@ def test_validate_runtime_settings_dev_allows_defaults() -> None:
     assert any("JWT_SECRET" in warning for warning in warnings)
 
 
+def test_cors_origins_accepts_plain_text(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CORS_ORIGINS", "https://app.example.com")
+    settings = Settings(_env_file=None)
+    assert settings.cors_origins == ["https://app.example.com"]
+
+
+def test_cors_origins_accepts_comma_separated(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(
+        "CORS_ORIGINS", "https://app.example.com, https://admin.example.com "
+    )
+    settings = Settings(_env_file=None)
+    assert settings.cors_origins == [
+        "https://app.example.com",
+        "https://admin.example.com",
+    ]
+
+
+def test_cors_origins_accepts_json_array(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CORS_ORIGINS", '["https://app.example.com"]')
+    settings = Settings(_env_file=None)
+    assert settings.cors_origins == ["https://app.example.com"]
+
+
 def test_validate_runtime_settings_prod_requires_jwt_secret() -> None:
     settings = Settings(
         env="prod",

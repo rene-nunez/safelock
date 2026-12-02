@@ -157,7 +157,7 @@ pattern write safelock/devices/%u/#
 pattern read  safelock/devices/%u/commands/#
 ```
 
-Variables de entorno del backend: `ENV`, `CORS_ORIGINS`, `MQTT_URL`, `MQTT_TLS`, `MQTT_CA_PATH`, `MQTT_USERNAME`, `MQTT_PASSWORD`, `MONGODB_URI`, `MONGODB_DB`, `JWT_SECRET`, `ACCESS_TOKEN_TTL_MINUTES`. Usar `.env` + `.env.example` (`.env` en `.gitignore`).
+Variables de entorno del backend: `ENV`, `CORS_ORIGINS`, `MQTT_URL`, `MQTT_TLS`, `MQTT_CA_PATH`, `MQTT_USERNAME`, `MQTT_PASSWORD`, `MONGODB_URI`, `MONGODB_DB`, `JWT_SECRET`, `ACCESS_TOKEN_TTL_MINUTES`. `CORS_ORIGINS` es una lista separada por comas (también acepta un array JSON). Usar `.env` + `.env.example` (`.env` en `.gitignore`).
 
 ## Convenciones
 

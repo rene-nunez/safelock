@@ -1,8 +1,10 @@
+import json
 from functools import lru_cache
 from pathlib import Path
+from typing import Annotated
 
 from pydantic import field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 _ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 
@@ -28,7 +30,7 @@ class Settings(BaseSettings):
     )
 
     env: str = "dev"
-    cors_origins: list[str] = ["http://localhost:5173"]
+    cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
     mqtt_url: str = "mqtt://127.0.0.1:1883"
     mqtt_tls: bool = False
     mqtt_ca_path: str | None = None
@@ -43,7 +45,16 @@ class Settings(BaseSettings):
     @classmethod
     def parse_cors_origins(cls, value: object) -> object:
         if isinstance(value, str):
-            items = [item.strip() for item in value.split(",")]
+            text = value.strip()
+            if text.startswith("["):
+                try:
+                    parsed = json.loads(text)
+                except json.JSONDecodeError:
+                    pass
+                else:
+                    if isinstance(parsed, list):
+                        return parsed
+            items = [item.strip() for item in text.split(",")]
             return [item for item in items if item]
         return value
 
