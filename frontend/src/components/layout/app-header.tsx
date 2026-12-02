@@ -114,13 +114,13 @@ function SystemStatus({ status }: { status: SystemStatusInfo }) {
                 : 'bg-destructive',
           )}
         />
-        <span className="hidden sm:inline">{apiLabel}</span>
-        <span className="sr-only sm:hidden">{apiLabel}</span>
+        <span className="hidden min-[360px]:inline">{apiLabel}</span>
+        <span className="sr-only min-[360px]:hidden">{apiLabel}</span>
       </StatusChip>
       <StatusChip
         to="/devices"
         title={devicesTitle}
-        className="hidden md:inline-flex"
+        className="hidden sm:inline-flex"
       >
         <Cpu className="size-3.5" />
         <span className="tabular-nums">{onlineValue}</span>
@@ -128,7 +128,7 @@ function SystemStatus({ status }: { status: SystemStatusInfo }) {
       <StatusChip
         to="/devices"
         title={lockedTitle}
-        className="hidden md:inline-flex"
+        className="hidden sm:inline-flex"
       >
         <Lock className="size-3.5" />
         <span className="tabular-nums">{lockedValue}</span>
