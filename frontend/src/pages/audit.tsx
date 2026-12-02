@@ -106,7 +106,7 @@ export function AuditPage() {
         </div>
 
         <form
-          className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end"
+          className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3 sm:flex sm:flex-wrap sm:items-end"
           onSubmit={(event) => {
             event.preventDefault()
             applyFilter()
@@ -121,40 +121,38 @@ export function AuditPage() {
               onChange={(event) => setDraftAction(event.target.value)}
             />
           </div>
-          <div className="flex flex-wrap items-end gap-2 sm:contents">
-            <Button type="submit" variant="outline">
-              <Search className="size-4" />
-              Filter
+          <Button type="submit" variant="outline">
+            <Search className="size-4" />
+            Filter
+          </Button>
+          {action ? (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setDraftAction('')
+                setAction('')
+                setOffset(0)
+                setExpandedId(null)
+              }}
+            >
+              Clear
             </Button>
-            {action ? (
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => {
-                  setDraftAction('')
-                  setAction('')
-                  setOffset(0)
-                  setExpandedId(null)
-                }}
-              >
-                Clear
-              </Button>
-            ) : null}
-            <div className="grid w-24 shrink-0 gap-2 sm:ml-auto sm:w-28">
-              <Label htmlFor="audit-limit">Per page</Label>
-              <Select
-                id="audit-limit"
-                value={limit}
-                onChange={(event) => {
-                  setLimit(Number(event.target.value))
-                  setOffset(0)
-                }}
-              >
-                <option value={25}>25</option>
-                <option value={50}>50</option>
-                <option value={100}>100</option>
-              </Select>
-            </div>
+          ) : null}
+          <div className="grid w-24 shrink-0 gap-2 sm:ml-auto sm:w-28">
+            <Label htmlFor="audit-limit">Per page</Label>
+            <Select
+              id="audit-limit"
+              value={limit}
+              onChange={(event) => {
+                setLimit(Number(event.target.value))
+                setOffset(0)
+              }}
+            >
+              <option value={25}>25</option>
+              <option value={50}>50</option>
+              <option value={100}>100</option>
+            </Select>
           </div>
         </form>
 
