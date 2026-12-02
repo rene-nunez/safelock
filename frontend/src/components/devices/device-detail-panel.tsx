@@ -116,7 +116,7 @@ function StatusRow({
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 py-2.5 first:pt-3 last:pb-3">
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 text-right text-sm">{children}</dd>
+      <dd className="min-w-0 text-right text-xs sm:text-sm">{children}</dd>
     </div>
   )
 }
