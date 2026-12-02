@@ -677,13 +677,6 @@ export function CardholdersPage() {
                     <h3 className="text-sm font-medium">Cardholder state</h3>
                   </div>
                   <FormActions className="sm:col-span-2 justify-start sm:justify-start">
-                    <Button
-                      type="submit"
-                      size="sm"
-                      disabled={updateMutation.isPending}
-                    >
-                      Save changes
-                    </Button>
                     {selected.status === 'active' ? (
                       <Button
                         type="button"
@@ -755,6 +748,13 @@ export function CardholdersPage() {
                         Delete permanently
                       </Button>
                     ) : null}
+                    <Button
+                      type="submit"
+                      size="sm"
+                      disabled={updateMutation.isPending}
+                    >
+                      Save changes
+                    </Button>
                   </FormActions>
                   <InlineNotice
                     message={errorMessage(

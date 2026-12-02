@@ -621,14 +621,6 @@ export function UsersPage() {
                   />
                 </FormField>
                 <FormActions>
-                  <Button
-                    type="submit"
-                    disabled={
-                      updateMutation.isPending || !editForm.formState.isDirty
-                    }
-                  >
-                    Save changes
-                  </Button>
                   {editableUser.active ? (
                     <Button
                       type="button"
@@ -655,6 +647,14 @@ export function UsersPage() {
                       Activate
                     </Button>
                   )}
+                  <Button
+                    type="submit"
+                    disabled={
+                      updateMutation.isPending || !editForm.formState.isDirty
+                    }
+                  >
+                    Save changes
+                  </Button>
                 </FormActions>
               </form>
             )}
